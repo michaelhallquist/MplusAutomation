@@ -168,3 +168,104 @@ test_that("TECH11 VLMR values are parsed when warning text interrupts the sectio
   expect_length(section_alerts$T11_VLMR, 1L)
   expect_true(grepl("DID NOT\\s+TERMINATE NORMALLY", section_alerts$T11_VLMR[[1L]], perl = TRUE))
 })
+
+test_that("AVERAGE CLASSIFICATION QUALITY extracts Entropy and does not leak into LTA mostLikely counts", {
+  outfile <- tempfile(fileext = ".out")
+  on.exit(unlink(outfile), add = TRUE)
+  writeLines(c(
+    "Mplus VERSION 8.3",
+    "MUTHEN & MUTHEN",
+    "",
+    "INPUT INSTRUCTIONS",
+    "  TITLE: imputed LTA example;",
+    "  DATA: FILE = ltalist.dat;",
+    "  TYPE = IMPUTATION;",
+    "  VARIABLE: NAMES = u1-u4;",
+    "    CATEGORICAL = u1-u4;",
+    "    CLASSES = c1(2) c2(3);",
+    "  ANALYSIS: TYPE = MIXTURE;",
+    "",
+    "INPUT READING TERMINATED NORMALLY",
+    "",
+    "SUMMARY OF ANALYSIS",
+    "Number of groups                                                 1",
+    "Average number of observations                                 615",
+    "Number of dependent variables                                    4",
+    "Number of independent variables                                  0",
+    "Number of continuous latent variables                            0",
+    "Number of categorical latent variables                           2",
+    "Estimator                                                      MLR",
+    "",
+    "THE MODEL ESTIMATION TERMINATED NORMALLY",
+    "",
+    "MODEL FIT INFORMATION",
+    "Number of Free Parameters                       32",
+    "Loglikelihood",
+    "    H0 Value",
+    "        Mean                             -2752.522",
+    "        Std Dev                             26.524",
+    "        Number of successful computations       50",
+    "",
+    "FINAL CLASS COUNTS AND PROPORTIONS FOR EACH LATENT CLASS VARIABLE",
+    "BASED ON THE ESTIMATED MODEL",
+    "",
+    "  Latent Class",
+    "    Variable    Class",
+    "",
+    "    C1             1       487.63672          0.79291",
+    "                   2       127.36326          0.20709",
+    "    C2             1       245.72273          0.39955",
+    "                   2        41.63573          0.06770",
+    "                   3       327.64154          0.53275",
+    "",
+    "FINAL CLASS COUNTS AND PROPORTIONS FOR EACH LATENT CLASS VARIABLE",
+    "BASED ON THEIR MOST LIKELY LATENT CLASS PATTERN",
+    "",
+    "  Latent Class",
+    "    Variable    Class",
+    "",
+    "    C1             1             495          0.80507",
+    "                   2             119          0.19493",
+    "    C2             1             228          0.37122",
+    "                   2              39          0.06387",
+    "                   3             347          0.56491",
+    "",
+    "AVERAGE CLASSIFICATION QUALITY",
+    "",
+    "     Entropy                         0.711",
+    "",
+    "Average Latent Class Probabilities for Most Likely Latent Class Pattern (Row)",
+    "by Latent Class Pattern (Column)",
+    "",
+    "  Latent Class Variable Patterns",
+    "",
+    "  Latent Class         C1        C2",
+    "   Pattern No.      Class     Class",
+    "",
+    "         1             1         1",
+    "         2             1         2",
+    "",
+    "           1        2",
+    "",
+    "    1   0.900    0.100",
+    "    2   0.150    0.850"
+  ), outfile)
+
+  expect_no_warning(
+    m <- readModels(outfile, what = c("summaries", "class_counts"), quiet = TRUE)
+  )
+
+  expect_equal(m$summaries$Entropy, 0.711)
+  expect_equal(nrow(m$class_counts$mostLikely), 5L)
+  expect_false(anyNA(m$class_counts$mostLikely$class))
+  expect_equal(
+    m$class_counts$mostLikely,
+    data.frame(
+      variable = c("C1", "C1", "C2", "C2", "C2"),
+      class = c(1, 2, 1, 2, 3),
+      count = c(495, 119, 228, 39, 347),
+      proportion = c(0.80507, 0.19493, 0.37122, 0.06387, 0.56491),
+      stringsAsFactors = FALSE
+    )
+  )
+})

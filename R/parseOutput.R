@@ -982,7 +982,7 @@ extractSummaries_1file <- function(outfiletext, filename, input)
   
   
   #CLASSIFICATION QUALITY
-  classificationQuality <- getSection("^CLASSIFICATION QUALITY$", outfiletext)
+  classificationQuality <- getSection("^(?:AVERAGE )?CLASSIFICATION QUALITY$", outfiletext)
   
   if (!is.null(classificationQuality))
     arglist$Entropy <- extractValue(pattern="^\\s*Entropy\\s*", classificationQuality, filename, type="dec")
